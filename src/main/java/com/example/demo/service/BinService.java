@@ -8,22 +8,29 @@ import com.example.demo.repository.BinRepository;
 import com.example.demo.repository.ZoneRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.example.demo.dto.BinTelemetryDTO;
+import com.example.demo.entity.BinTelemetry;
+import com.example.demo.repository.BinTelemetryRepository;
+
+import java.math.BigDecimal;
+import java.time.Instant;
 
 import java.util.List;
 
 @Service
 public class BinService {
 
-    private final BinRepository binRepo;
+    private final BinRepository BinRepository ;
     private final ZoneRepository zoneRepo;
-
-    public BinService(BinRepository binRepo, ZoneRepository zoneRepo) {
-        this.binRepo = binRepo;
+    private final BinTelemetryRepository binTelemetryRepository;
+    public BinService(BinRepository binRepo, ZoneRepository zoneRepo, BinTelemetryRepository binTelemetryRepository) {
+        this.BinRepository = binRepo;
         this.zoneRepo = zoneRepo;
+        this.binTelemetryRepository = binTelemetryRepository;
     }
 
     public List<BinResponse> findAll() {
-        return binRepo.findAll().stream().map(this::toResponse).toList();
+        return BinRepository.findAll().stream().map(this::toResponse).toList();
     }
 
     public BinResponse findById(Long id) {
@@ -32,26 +39,26 @@ public class BinService {
 
     @Transactional
     public BinResponse create(BinRequest req) {
-        if (binRepo.existsByBinCode(req.binCode)) {
+        if (BinRepository.existsByBinCode(req.binCode)) {
             throw new IllegalArgumentException("bin_code already exists");
         }
 
         Bin b = new Bin();
         apply(b, req, true);
-        return toResponse(binRepo.save(b));
+        return toResponse(BinRepository.save(b));
     }
 
     @Transactional
     public BinResponse update(Long id, BinRequest req) {
         Bin b = getOrThrow(id);
         apply(b, req, false);
-        return toResponse(binRepo.save(b));
+        return toResponse(BinRepository.save(b));
     }
 
     @Transactional
     public void delete(Long id) {
-        if (!binRepo.existsById(id)) throw new IllegalArgumentException("bin not found");
-        binRepo.deleteById(id);
+        if (!BinRepository.existsById(id)) throw new IllegalArgumentException("bin not found");
+        BinRepository.deleteById(id);
     }
 
     private void apply(Bin b, BinRequest req, boolean isCreate) {
@@ -78,7 +85,7 @@ public class BinService {
     }
 
     private Bin getOrThrow(Long id) {
-        return binRepo.findById(id).orElseThrow(() -> new IllegalArgumentException("bin not found"));
+        return BinRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("bin not found"));
     }
 
     private BinResponse toResponse(Bin b) {
@@ -96,4 +103,40 @@ public class BinService {
         r.updatedAt = b.getUpdatedAt();
         return r;
     }
+    @Transactional
+public void processTelemetry(BinTelemetryDTO dto) {
+
+    System.out.println("📥 processTelemetry() called for binCode=" + dto.getBinCode());
+
+    Bin bin = BinRepository.findByBinCode(dto.getBinCode())
+            .orElseThrow(() -> new RuntimeException("❌ Bin not found: " + dto.getBinCode()));
+
+    System.out.println("✅ Bin found id=" + bin.getId());
+
+    BinTelemetry telemetry = new BinTelemetry();
+    telemetry.setBin(bin);
+    telemetry.setTimestamp(dto.getTimestamp() != null ? dto.getTimestamp() : Instant.now());
+    telemetry.setFillLevel(dto.getFillLevel() != null ? dto.getFillLevel().shortValue() : null);
+    telemetry.setWeightKg(dto.getWeightKg() != null ? BigDecimal.valueOf(dto.getWeightKg()) : null);
+    telemetry.setBatteryLevel(dto.getBatteryLevel() != null ? dto.getBatteryLevel().shortValue() : null);
+    telemetry.setStatus(dto.getStatus() != null ? dto.getStatus() : "OK");
+    telemetry.setRssi(dto.getRssi() != null ? dto.getRssi().shortValue() : null);
+    telemetry.setSource(dto.getSource() != null ? dto.getSource() : "MQTT_SIM");
+
+    System.out.println("🧾 Telemetry prepared: "
+            + "ts=" + telemetry.getTimestamp()
+            + ", fill=" + telemetry.getFillLevel()
+            + ", weight=" + telemetry.getWeightKg()
+            + ", battery=" + telemetry.getBatteryLevel()
+            + ", rssi=" + telemetry.getRssi()
+            + ", status=" + telemetry.getStatus()
+            + ", source=" + telemetry.getSource());
+
+    BinTelemetry saved = binTelemetryRepository.save(telemetry);
+
+    // إذا عندك id في BinTelemetry
+    System.out.println("💾 Telemetry saved in DB"
+            + (saved.getId() != null ? (" id=" + saved.getId()) : ""));
+}
+
 }
