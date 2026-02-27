@@ -3,7 +3,7 @@ spring:
     driver-class-name: org.postgresql.Driver
     url: jdbc:postgresql://ep-dry-art-aldkcxqo.c-3.eu-central-1.aws.neon.tech:5432/neondb?sslmode=require
     username: neondb_owner
-    password: npg_mgu53QOtfkYZ
+    password: npg_PKXo1Bgs6lyA
     hikari:
       connection-timeout: 60000
       validation-timeout: 5000
@@ -37,3 +37,9 @@ app:
   jwt:
     secret: "mariemhamdiTAKWABENHADJslimeNgenielogicielhahakopolhsbxsvsvdyvzsgm"
     expiration-ms: 86400000   # 24h
+server:
+  port: 8081
+  logging:
+  level:
+    org.springframework.boot.context.properties: DEBUG
+    com.zaxxer.hikari: DEBUG
