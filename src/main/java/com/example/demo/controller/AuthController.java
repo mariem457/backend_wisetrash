@@ -1,17 +1,16 @@
 package com.example.demo.controller;
 
-import com.example.demo.dto.*;
+import com.example.demo.dto.AuthResponse;
+import com.example.demo.dto.LoginRequest;
 import com.example.demo.entity.User;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.security.JwtService;
-import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.authentication.*;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
-import org.springframework.http.HttpStatus;
+
+import java.time.OffsetDateTime;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -29,16 +28,28 @@ public class AuthController {
 
     @PostMapping("/login")
     public AuthResponse login(@RequestBody LoginRequest req) {
+
         Authentication auth = authManager.authenticate(
                 new UsernamePasswordAuthenticationToken(req.getUsernameOrEmail(), req.getPassword())
         );
 
-        String username = auth.getName();
+        String principal = auth.getName();
 
-        User u = userRepo.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("user not found"));
+        User user = userRepo.findByUsername(principal)
+                .or(() -> userRepo.findByEmail(principal))
+                .orElseThrow(() -> new RuntimeException("User not found"));
 
-        String token = jwtService.generateToken(u.getUsername(), u.getRole());
-        return new AuthResponse(token);
+        // update last login (OffsetDateTime)
+        user.setLastLoginAt(OffsetDateTime.now());
+        userRepo.save(user);
+
+        String token = jwtService.generateToken(user.getUsername(), user.getRole());
+
+        return new AuthResponse(
+                token,
+                user.getRole(),
+                user.getId(),
+                user.getUsername()
+        );
     }
 }
